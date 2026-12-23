@@ -1,0 +1,18 @@
+{
+  "name": "국내 반도체·보안 주가",
+  "short_name": "주가대시보드",
+  "description": "KOSPI·KOSDAQ 반도체 7종목 및 보안 8종목 실시간 시세·추이 앱",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

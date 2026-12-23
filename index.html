@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="주가대시보드" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>국내 반도체·보안 주가 앱</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: #f8fafc; color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px 14px calc(84px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      background: #fff; border: 1px solid #e2e8f0;
+      font-size: 11px; font-weight: 600; color: #334155;
+      white-space: nowrap;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
+    .dot.live { background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.2); }
+    .toolbar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .btn {
+      border: 0; background: #0f172a; color: #fff;
+      padding: 8px 13px; border-radius: 10px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.55; }
+    .select {
+      border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+      padding: 7px 10px; border-radius: 10px; font-size: 12px; font-weight: 500;
+    }
+    .search {
+      flex: 1; min-width: 140px;
+      border: 1px solid #e2e8f0; background: #fff;
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; outline: none;
+    }
+    .summary {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    .card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px;
+    }
+    .s-btn { text-align: left; cursor: pointer; width: 100%; }
+    .s-lbl { font-size: 11px; color: #64748b; }
+    .s-name { font-size: 13px; font-weight: 700; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .s-val { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .up { color: #dc2626; }
+    .down { color: #2563eb; }
+    .flat { color: #64748b; }
+    .chart-card { padding: 14px; }
+    .c-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .c-name { margin: 0; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; }
+    .b-semi { background: #eef2ff; color: #4338ca; }
+    .b-sec { background: #f0fdfa; color: #0f766e; }
+    .b-ipo { background: #fffbeb; color: #b45309; }
+    .b-gray { background: #f1f5f9; color: #475569; }
+    .c-price { font-size: 23px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .c-chg { font-size: 13px; font-weight: 600; margin-left: 6px; font-variant-numeric: tabular-nums; }
+    .range-group { display: inline-flex; background: #f1f5f9; padding: 3px; border-radius: 8px; gap: 3px; }
+    .r-btn { border: 0; background: transparent; padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 500; color: #475569; cursor: pointer; }
+    .r-btn.active { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .chart-wrap { position: relative; width: 100%; height: 210px; margin-top: 10px; }
+    .chart-wrap svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .tooltip {
+      position: absolute; pointer-events: none; background: #0f172a; color: #fff;
+      padding: 6px 9px; border-radius: 7px; font-size: 11px; opacity: 0;
+      transform: translate(-50%, -115%); transition: opacity 0.1s; white-space: nowrap; z-index: 10;
+    }
+    .tooltip.show { opacity: 1; }
+    .metrics {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9; font-size: 12px;
+    }
+    .m-lbl { font-size: 10px; color: #94a3b8; display: block; }
+    .m-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .list-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; font-size: 12px; color: #64748b; }
+    .sort-sel { border: 0; background: transparent; color: #334155; font-size: 12px; font-weight: 600; }
+    .stock-list { display: flex; flex-direction: column; gap: 8px; }
+    .stock-item {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; transition: border-color 0.12s;
+    }
+    .stock-item.selected { border-color: #0f172a; background: #f8fafc; }
+    .si-left { min-width: 0; }
+    .si-name { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+    .si-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; font-family: ui-monospace, monospace; }
+    .si-right { text-align: right; font-variant-numeric: tabular-nums; }
+    .si-price { font-size: 15px; font-weight: 700; }
+    .si-pct { font-size: 12px; font-weight: 600; margin-top: 2px; }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid #e2e8f0;
+      padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+      display: flex; justify-content: center; z-index: 50;
+    }
+    .nav-inner {
+      width: 100%; max-width: 720px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    .nav-btn {
+      border: 0; background: #f1f5f9; color: #475569;
+      padding: 10px 0; border-radius: 12px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn.active { background: #0f172a; color: #fff; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1 class="title">반도체·보안 주가</h1>
+        <div id="updatedSub" class="sub">스냅샷 불러오는 중...</div>
+      </div>
+      <span class="status-pill"><span id="statusDot" class="dot"></span><span id="statusTxt">스냅샷 폴백</span></span>
+    </header>
+
+    <div class="toolbar">
+      <input id="searchInput" class="search" type="search" placeholder="종목명·코드 검색" />
+      <select id="autoSel" class="select" aria-label="자동 새로고침">
+        <option value="0">수동</option>
+        <option value="30" selected>30초</option>
+        <option value="60">60초</option>
+      </select>
+      <button id="refreshBtn" type="button" class="btn">새로고침</button>
+    </div>
+
+    <section class="summary">
+      <div class="card">
+        <div class="s-lbl" id="avgLbl">평균 (15)</div>
+        <div id="avgVal" class="s-val">-</div>
+      </div>
+      <button type="button" id="topCard" class="card s-btn">
+        <div class="s-lbl">상승 1위</div>
+        <div id="topName" class="s-name">-</div>
+        <div id="topVal" class="s-val up">-</div>
+      </button>
+      <button type="button" id="botCard" class="card s-btn">
+        <div class="s-lbl">하락 1위</div>
+        <div id="botName" class="s-name">-</div>
+        <div id="botVal" class="s-val down">-</div>
+      </button>
+    </section>
+
+    <section class="card chart-card">
+      <div class="c-head">
+        <div>
+          <h2 class="c-name">
+            <span id="cName">삼성전자</span>
+            <span id="cTicker" class="badge b-gray">005930</span>
+            <span id="cCat" class="badge b-semi">반도체</span>
+            <span id="cIpo" class="badge b-ipo hidden"></span>
+          </h2>
+          <div>
+            <span id="cPrice" class="c-price">-</span>
+            <span id="cChg" class="c-chg">-</span>
+          </div>
+        </div>
+        <div class="range-group">
+          <button type="button" data-range="daily" id="dailyBtn" class="r-btn active">일별</button>
+          <button type="button" data-range="intraday" class="r-btn">장중</button>
+        </div>
+      </div>
+      <div id="chartWrap" class="chart-wrap">
+        <svg id="priceSvg"></svg>
+        <div id="tooltip" class="tooltip"></div>
+      </div>
+      <div class="metrics">
+        <div><span class="m-lbl">전일 종가</span><span id="mPrev" class="m-val">-</span></div>
+        <div><span class="m-lbl">당일 고 / 저</span><span id="mDay" class="m-val">-</span></div>
+        <div><span class="m-lbl">52주 고 / 저</span><span id="m52" class="m-val">-</span></div>
+        <div><span class="m-lbl">시가총액</span><span id="mCap" class="m-val">-</span></div>
+      </div>
+    </section>
+
+    <div class="list-head">
+      <span id="listCount">15종목</span>
+      <select id="sortSel" class="sort-sel" aria-label="정렬">
+        <option value="changePct:desc">등락률 높은순</option>
+        <option value="changePct:asc">등락률 낮은순</option>
+        <option value="periodPct:desc">기간수익 높은순</option>
+        <option value="price:desc">가격 높은순</option>
+        <option value="marketCap:desc">시총 높은순</option>
+        <option value="name:asc">이름순</option>
+      </select>
+    </div>
+    <div id="stockList" class="stock-list"></div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="카테고리">
+    <div class="nav-inner">
+      <button type="button" data-cat="all" class="nav-btn active">전체 (15)</button>
+      <button type="button" data-cat="semiconductor" class="nav-btn">반도체 (7)</button>
+      <button type="button" data-cat="security" class="nav-btn">보안 (8)</button>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      'use strict';
+      var DEFAULT_LABELS = ['12/09','12/10','12/11','12/14','12/15','12/16','12/17','12/18','12/21','12/22','12/23*'];
+      var INITIAL_STOCKS = [{"ticker": "005930", "name": "삼성전자", "category": "semiconductor", "categoryLabel": "반도체", "market": "KOSPI", "price": 179750, "prevClose": 178900, "change": 850, "changePct": 0.48, "open": 180600, "high": 185700, "low": 179100, "volume": 9860385, "marketCap": 1176600000000000, "high52w": 374500, "low52w": 110400, "snapshotTime": "2026-12-23 13:25", "daily": [182400, 186700, 179500, 175200, 172000, 174800, 180800, 177800, 186200, 177600, 179750], "intradayLabels": ["09:05", "09:35", "10:00", "10:30", "11:00", "11:25", "11:55", "12:20", "12:40", "13:05", "13:25"], "intradayPrices": [182800, 185400, 183700, 183000, 181400, 179500, 180700, 180200, 179800, 179400, 179750]}, {"ticker": "000660", "name": "SK하이닉스", "category": "semiconductor", "categoryLabel": "반도체", "market": "KOSPI", "price": 1174000, "prevClose": 1182000, "change": -8000, "changePct": -0.68, "open": 1188000, "high": 1215000, "low": 1172000, "volume": 989262, "marketCap": 831900000000000, "high52w": 2987000, "low52w": 581000, "snapshotTime": "2026-12-23 13:15", "daily": [1232000, 1253000, 1194000, 1187000, 1150000, 1179000, 1245000, 1224000, 1247000, 1170000, 1174000], "intradayLabels": ["09:05", "09:40", "10:00", "10:30", "11:00", "11:25", "11:55", "12:20", "12:45", "13:05", "13:15"], "intradayPrices": [1200000, 1213000, 1203500, 1191000, 1190000, 1179000, 1186000, 1184000, 1174000, 1174000, 1174000]}, {"ticker": "042700", "name": "한미반도체", "category": "semiconductor", "categoryLabel": "반도체", "market": "KOSPI", "price": 168200, "prevClose": 168100, "change": 100, "changePct": 0.06, "open": 167600, "high": 173000, "low": 166300, "volume": 238361, "marketCap": 16030000000000, "high52w": 426000, "low52w": 124000, "snapshotTime": "2026-12-23 13:23", "daily": [170600, 169300, 160800, 162700, 162100, 171900, 180500, 177400, 179600, 166900, 168200], "intradayLabels": ["09:05", "09:35", "10:00", "10:30", "11:00", "11:25", "11:55", "12:20", "12:40", "13:05", "13:23"], "intradayPrices": [169200, 172750, 171100, 170200, 168800, 166900, 168400, 168100, 167800, 167800, 168200]}, {"ticker": "058470", "name": "리노공업", "category": "semiconductor", "categoryLabel": "반도체", "market": "KOSDAQ", "price": 52500, "prevClose": 53000, "change": -500, "changePct": -0.94, "open": 53100, "high": 53500, "low": 51800, "volume": 129218, "marketCap": 4000000000000, "high52w": 129000, "low52w": 43150, "snapshotTime": "2026-12-23 13:24", "daily": [52000, 54300, 51300, 51600, 52100, 52900, 56100, 54900, 55300, 52600, 52500], "intradayLabels": ["09:05", "09:35", "10:00", "10:30", "11:00", "11:35", "11:55", "12:20", "12:40", "13:05", "13:24"], "intradayPrices": [52900, 53300, 52800, 52900, 52500, 51800, 52100, 52200, 52200, 52400, 52500]}, {"ticker": "403870", "name": "HPSP", "category": "semiconductor", "categoryLabel": "반도체", "market": "KOSDAQ", "price": 42150, "prevClose": 42400, "change": -250, "changePct": -0.59, "open": 42400, "high": 43600, "low": 41900, "volume": 474156, "marketCap": 3460000000000, "high52w": 92000, "low52w": 27450, "snapshotTime": "2026-12-23 13:23", "daily": [40150, 40850, 39850, 40700, 41300, 42100, 44300, 43150, 44450, 41900, 42150], "intradayLabels": ["09:05", "09:35", "10:00", "10:30", "11:00", "11:30", "11:55", "12:20", "12:40", "13:05", "13:23"], "intradayPrices": [42900, 43550, 43050, 42750, 42650, 41950, 42050, 42200, 42150, 42050, 42150]}, {"ticker": "036930", "name": "주성엔지니어링", "category": "semiconductor", "categoryLabel": "반도체", "market": "KOSDAQ", "price": 140700, "prevClose": 143500, "change": -2800, "changePct": -1.95, "open": 143500, "high": 146500, "low": 139000, "volume": 596231, "marketCap": 6540000000000, "high52w": 284000, "low52w": 27250, "snapshotTime": "2026-12-23 13:23", "daily": [150500, 151600, 141800, 140800, 145600, 150000, 156600, 151400, 156900, 142900, 140700], "intradayLabels": ["09:05", "09:35", "10:00", "10:30", "11:00", "11:25", "11:55", "12:20", "12:40", "13:05", "13:23"], "intradayPrices": [145300, 145400, 143500, 142900, 140800, 139200, 140200, 140300, 140100, 140600, 140700]}, {"ticker": "000990", "name": "DB하이텍", "category": "semiconductor", "categoryLabel": "반도체", "market": "KOSPI", "price": 75200, "prevClose": 75600, "change": -400, "changePct": -0.53, "open": 75400, "high": 77200, "low": 74600, "volume": 105428, "marketCap": 3230000000000, "high52w": 230500, "low52w": 64500, "snapshotTime": "2026-12-23 13:24", "daily": [76600, 79900, 76600, 79600, 77000, 79200, 81200, 78600, 78900, 74800, 75200], "intradayLabels": ["09:05", "09:35", "10:00", "10:30", "11:00", "11:25", "11:55", "12:20", "12:40", "13:05", "13:24"], "intradayPrices": [75700, 77200, 76200, 75900, 75700, 74800, 75300, 74900, 74900, 75000, 75200]}, {"ticker": "053800", "name": "안랩", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 349500, "prevClose": 342500, "change": 7000, "changePct": 2.04, "open": 353500, "high": 364000, "low": 324000, "volume": 550697, "marketCap": 3890000000000, "high52w": 395000, "low52w": 50800, "snapshotTime": "2026-12-23 13:15", "daily": [193300, 213500, 215000, 266500, 275000, 245000, 318500, 322500, 333000, 351500, 349500], "intradayLabels": ["09:05", "09:15", "09:45", "10:15", "10:50", "11:20", "11:45", "12:10", "12:35", "13:00", "13:15"], "intradayPrices": [348000, 329500, 344000, 357000, 355500, 351500, 355500, 363500, 350000, 349500, 349500]}, {"ticker": "067920", "name": "이글루", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 11320, "prevClose": 12200, "change": -880, "changePct": -7.21, "open": 12370, "high": 12370, "low": 10850, "volume": 342618, "marketCap": 124480000000, "high52w": 14430, "low52w": 4600, "snapshotTime": "2026-12-23 13:23", "daily": [12590, 13240, 13100, 13200, 11730, 10750, 11220, 10650, 11280, 12200, 11320], "intradayLabels": ["09:05", "09:15", "09:45", "10:05", "10:40", "11:10", "11:55", "12:25", "12:50", "13:10", "13:23"], "intradayPrices": [11990, 11020, 11300, 11660, 11340, 11470, 11560, 11440, 11270, 11160, 11320]}, {"ticker": "263860", "name": "지니언스", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 64200, "prevClose": 62600, "change": 1600, "changePct": 2.56, "open": 62600, "high": 67000, "low": 56400, "volume": 1028440, "marketCap": 583820000000, "high52w": 77700, "low52w": 11000, "snapshotTime": "2026-12-23 13:24", "daily": [66000, 72400, 68100, 74200, 72800, 60500, 64700, 64900, 61900, 62600, 64200], "intradayLabels": ["09:05", "09:15", "09:45", "10:15", "10:40", "11:20", "11:45", "12:25", "12:40", "13:05", "13:24"], "intradayPrices": [61800, 56400, 61500, 63700, 62000, 64000, 66200, 65800, 64400, 63900, 64200]}, {"ticker": "042510", "name": "라온시큐어", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 26950, "prevClose": 25250, "change": 1700, "changePct": 6.73, "open": 25650, "high": 27850, "low": 23500, "volume": 2122856, "marketCap": 298190000000, "high52w": 32300, "low52w": 6320, "snapshotTime": "2026-12-23 13:23", "daily": [24950, 25650, 24500, 28650, 27900, 24150, 27650, 27550, 25850, 25300, 26950], "intradayLabels": ["09:05", "09:15", "09:45", "10:05", "10:40", "11:15", "11:45", "12:25", "12:50", "13:15", "13:23"], "intradayPrices": [24500, 23600, 25500, 27450, 25700, 26650, 26850, 27250, 27450, 26800, 26950]}, {"ticker": "203650", "name": "드림시큐리티", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 3735, "prevClose": 3805, "change": -70, "changePct": -1.84, "open": 3895, "high": 3955, "low": 3510, "volume": 10693375, "marketCap": 379870000000, "high52w": 4810, "low52w": 1400, "snapshotTime": "2026-12-23 13:24", "daily": [3320, 3690, 3575, 3625, 3325, 2980, 3290, 3590, 3925, 3830, 3735], "intradayLabels": ["09:05", "09:15", "09:45", "10:15", "10:40", "11:15", "11:45", "12:25", "12:50", "13:15", "13:24"], "intradayPrices": [3775, 3525, 3670, 3810, 3670, 3745, 3810, 3825, 3770, 3725, 3735]}, {"ticker": "136540", "name": "윈스테크넷 (구 윈스)", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 26200, "prevClose": 26000, "change": 200, "changePct": 0.77, "open": 26450, "high": 26550, "low": 25400, "volume": 181794, "marketCap": 321730000000, "high52w": 29900, "low52w": 9870, "snapshotTime": "2026-12-23 13:00", "daily": [17940, 18260, 17100, 19800, 20800, 18500, 24300, 25200, 27350, 26000, 26200], "intradayLabels": ["09:05", "09:35", "10:05", "10:35", "11:05", "11:35", "12:05", "12:35", "13:00"], "intradayPrices": [26450, 25400, 25400, 25550, 25750, 25750, 26100, 26550, 26200]}, {"ticker": "184230", "name": "SGA솔루션즈", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 2765, "prevClose": 2885, "change": -120, "changePct": -4.16, "open": 2960, "high": 2960, "low": 2680, "volume": 237230, "marketCap": 52690000000, "high52w": 6795, "low52w": 754, "snapshotTime": "2026-12-23 13:23", "daily": [3130, 3230, 2935, 3270, 3130, 2855, 3065, 2990, 2865, 2885, 2765], "intradayLabels": ["09:05", "09:15", "09:45", "10:15", "10:50", "11:15", "11:45", "12:30", "12:50", "13:15", "13:23"], "intradayPrices": [2795, 2695, 2755, 2820, 2765, 2780, 2775, 2790, 2770, 2755, 2765]}, {"ticker": "0091L0", "name": "엔키화이트햇", "category": "security", "categoryLabel": "보안", "market": "KOSDAQ", "price": 87500, "prevClose": 85400, "change": 2100, "changePct": 2.46, "open": 86500, "high": 88000, "low": 78400, "volume": 1800355, "marketCap": 905100000000, "high52w": 97000, "low52w": 38000, "snapshotTime": "2026-12-23 10:06", "listingDate": "2026-12-11", "ipoPrice": 16500, "dailyLabels": ["12/11", "12/14", "12/15", "12/16", "12/17", "12/18", "12/21", "12/22", "12/23*"], "daily": [55100, 72800, 73800, 66200, 81500, 77800, 84100, 86200, 87500], "intradayLabels": ["09:00 시가", "10:06 기준"], "intradayPrices": [86500, 87500], "intradayNote": "※ 엔키화이트햇은 당일 분봉 시계열이 제공되지 않아 확인된 시가(86,500원)와 10:06 기준가(87,500원)만 표시합니다."}].map(function (s) {
+        var st = s.daily && s.daily[0] ? s.daily[0] : 0;
+        s.periodPct = st > 0 ? Number((((s.price - st) / st) * 100).toFixed(2)) : 0;
+        return s;
+      });
+      var state = {
+        stocks: INITIAL_STOCKS,
+        cat: 'all',
+        q: '',
+        sort: 'changePct:desc',
+        ticker: '005930',
+        range: 'daily',
+        timer: null
+      };
+      var pts = [];
+
+      function $(id) { return document.getElementById(id); }
+      function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
+      function num(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+      function pct(v) { return (v > 0 ? '+' : '') + Number(v || 0).toFixed(2) + '%'; }
+      function cap(krw) {
+        var jo = krw / 1e12;
+        if (jo >= 1) return (jo >= 100 ? jo.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) : jo.toFixed(2)) + '조';
+        return Math.round(krw / 1e8).toLocaleString('ko-KR') + '억';
+      }
+      function cls(v) { return v > 0 ? 'up' : (v < 0 ? 'down' : 'flat'); }
+      function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+      function catList() {
+        return state.cat === 'all' ? state.stocks : state.stocks.filter(function (s) { return s.category === state.cat; });
+      }
+
+      function renderSummary() {
+        var list = catList();
+        if (!list.length) return;
+        var label = state.cat === 'all' ? '평균' : (state.cat === 'semiconductor' ? '반도체 평균' : '보안 평균');
+        $('avgLbl').textContent = label + ' (' + list.length + ')';
+        var avg = list.reduce(function (a, s) { return a + s.changePct; }, 0) / list.length;
+        $('avgVal').textContent = pct(avg);
+        $('avgVal').className = 's-val ' + cls(avg);
+        var sorted = list.slice().sort(function (a, b) { return b.changePct - a.changePct; });
+        var g = sorted[0], l = sorted[sorted.length - 1];
+        $('topName').textContent = g.name;
+        $('topVal').textContent = pct(g.changePct);
+        $('topVal').className = 's-val ' + cls(g.changePct);
+        $('topCard').dataset.ticker = g.ticker;
+        $('botName').textContent = l.name;
+        $('botVal').textContent = pct(l.changePct);
+        $('botVal').className = 's-val ' + cls(l.changePct);
+        $('botCard').dataset.ticker = l.ticker;
+      }
+
+      function renderChart() {
+        var s = state.stocks.find(function (x) { return x.ticker === state.ticker; }) || state.stocks[0];
+        if (!s) return;
+        $('cName').textContent = s.name;
+        $('cTicker').textContent = s.ticker;
+        $('cCat').textContent = s.categoryLabel;
+        $('cCat').className = 'badge ' + (s.category === 'semiconductor' ? 'b-semi' : 'b-sec');
+        var ipo = $('cIpo');
+        if (s.listingDate) {
+          ipo.textContent = '신규 ' + s.listingDate.slice(5);
+          ipo.classList.remove('hidden');
+        } else { ipo.classList.add('hidden'); }
+        $('cPrice').textContent = won(s.price);
+        var arrow = s.change > 0 ? '▲' : (s.change < 0 ? '▼' : '');
+        $('cChg').textContent = arrow + ' ' + num(Math.abs(s.change)) + ' (' + pct(s.changePct) + ')';
+        $('cChg').className = 'c-chg ' + cls(s.changePct);
+        $('mPrev').textContent = won(s.prevClose);
+        $('mDay').textContent = num(s.high) + ' / ' + num(s.low);
+        $('m52').textContent = num(s.high52w) + ' / ' + num(s.low52w);
+        $('mCap').textContent = cap(s.marketCap);
+        var labels = state.range === 'daily' ? (s.dailyLabels || DEFAULT_LABELS) : (s.intradayLabels || []);
+        var vals = state.range === 'daily' ? (s.daily || []) : (s.intradayPrices || []);
+        $('dailyBtn').textContent = s.listingDate ? ('상장 ' + Math.max(1, (s.daily || []).length - 1) + '일') : '일별';
+        document.querySelectorAll('.r-btn').forEach(function (b) {
+          b.className = b.dataset.range === state.range ? 'r-btn active' : 'r-btn';
+        });
+
+        var svg = $('priceSvg'), tt = $('tooltip');
+        tt.classList.remove('show');
+        if (!vals.length) { svg.innerHTML = ''; return; }
+        var W = Math.max(280, Math.round($('chartWrap').getBoundingClientRect().width) || 340);
+        var H = 210, pL = 8, pR = 62, pT = 14, pB = 24;
+        var pw = W - pL - pR, ph = H - pT - pB;
+        var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+        if (mn === mx) { mn *= 0.98; mx *= 1.02; } else { var pad = (mx - mn) * 0.14; mn -= pad; mx += pad; }
+        var rng = mx - mn || 1;
+        var ref = state.range === 'daily' ? vals[0] : s.prevClose;
+        var col = vals[vals.length - 1] >= ref ? '#dc2626' : '#2563eb';
+        pts = vals.map(function (v, i) {
+          return { x: vals.length === 1 ? pL + pw/2 : pL + (i / (vals.length - 1)) * pw, y: pT + (1 - (v - mn) / rng) * ph, val: v, lbl: labels[i] || '', ref: ref };
+        });
+        var grid = '';
+        for (var g = 0; g <= 3; g++) {
+          var gy = pT + (g / 3) * ph;
+          grid += '<line x1="'+pL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-pR)+'" y2="'+gy.toFixed(1)+'" stroke="#f1f5f9"/>' +
+            '<text x="'+(W-pR+6)+'" y="'+(gy+4).toFixed(1)+'" fill="#64748b" font-size="10">'+Math.round(mx-(g/3)*rng).toLocaleString('ko-KR')+'</text>';
+        }
+        var dL = pts.map(function (p, i) { return (i===0?'M':'L')+p.x.toFixed(1)+','+p.y.toFixed(1); }).join(' ');
+        var dA = dL + ' L'+pts[pts.length-1].x.toFixed(1)+','+(pT+ph)+' L'+pts[0].x.toFixed(1)+','+(pT+ph)+' Z';
+        var step = Math.max(1, Math.ceil((pts.length - 1) / 4));
+        var xL = pts.map(function (p, i) {
+          if (i!==0 && i!==pts.length-1 && i%step!==0) return '';
+          return '<text x="'+p.x.toFixed(1)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':(i===pts.length-1?'end':'middle'))+'" fill="#64748b" font-size="10">'+esc(p.lbl)+'</text>';
+        }).join('');
+        svg.setAttribute('viewBox', '0 0 '+W+' '+H);
+        svg.innerHTML = grid + '<path d="'+dA+'" fill="'+col+'" fill-opacity="0.1"/>' +
+          '<path d="'+dL+'" fill="none" stroke="'+col+'" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>' +
+          '<circle id="hDot" r="4.5" fill="'+col+'" stroke="#fff" stroke-width="2" visibility="hidden"/>' +
+          xL + '<rect id="hOv" x="'+pL+'" y="'+pT+'" width="'+pw+'" height="'+ph+'" fill="transparent"/>';
+        var ov = $('hOv'), hd = $('hDot');
+        function show(clientX) {
+          var mxX = clientX - svg.getBoundingClientRect().left;
+          var best = pts[0], bd = Infinity;
+          pts.forEach(function (p) { var d = Math.abs(p.x - mxX); if (d < bd) { bd = d; best = p; } });
+          hd.setAttribute('cx', best.x); hd.setAttribute('cy', best.y); hd.setAttribute('visibility', 'visible');
+          var diff = best.ref > 0 ? ((best.val - best.ref) / best.ref) * 100 : 0;
+          tt.textContent = best.lbl + ' · ' + won(best.val) + ' (' + pct(diff) + ')';
+          tt.style.left = Math.min(80, Math.max(20, (best.x / W) * 100)) + '%';
+          tt.style.top = Math.max(40, best.y) + 'px';
+          tt.classList.add('show');
+        }
+        ov.addEventListener('mousemove', function (e) { show(e.clientX); });
+        ov.addEventListener('touchstart', function (e) { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
+        ov.addEventListener('touchmove', function (e) { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
+        ov.addEventListener('mouseleave', function () { hd.setAttribute('visibility', 'hidden'); tt.classList.remove('show'); });
+        ov.addEventListener('touchend', function () { hd.setAttribute('visibility', 'hidden'); tt.classList.remove('show'); });
+      }
+
+      function renderList() {
+        var q = state.q.trim().toLowerCase();
+        var list = catList().filter(function (s) {
+          if (!q) return true;
+          return s.name.toLowerCase().indexOf(q) !== -1 || s.ticker.toLowerCase().indexOf(q) !== -1;
+        });
+        var sp = state.sort.split(':'), k = sp[0], m = sp[1] === 'asc' ? 1 : -1;
+        list = list.slice().sort(function (a, b) {
+          return k === 'name' ? a.name.localeCompare(b.name, 'ko') * m : ((a[k] || 0) - (b[k] || 0)) * m;
+        });
+        $('listCount').textContent = list.length + '종목';
+        $('stockList').innerHTML = list.map(function (s) {
+          var sel = s.ticker === state.ticker ? ' selected' : '';
+          var newB = s.listingDate ? '<span class="badge b-ipo">신규</span>' : '';
+          return '<div class="stock-item'+sel+'" data-ticker="'+esc(s.ticker)+'">' +
+            '<div class="si-left"><div class="si-name">'+esc(s.name)+newB+'</div>' +
+            '<div class="si-meta">'+esc(s.ticker)+' · '+esc(s.market)+' · '+esc(s.categoryLabel)+'</div></div>' +
+            '<div class="si-right"><div class="si-price">'+won(s.price)+'</div>' +
+            '<div class="si-pct '+cls(s.changePct)+'">'+pct(s.changePct)+'</div></div></div>';
+        }).join('');
+      }
+
+      function renderNav() {
+        var counts = {
+          all: state.stocks.length,
+          semiconductor: state.stocks.filter(function (s) { return s.category === 'semiconductor'; }).length,
+          security: state.stocks.filter(function (s) { return s.category === 'security'; }).length
+        };
+        document.querySelectorAll('.nav-btn').forEach(function (b) {
+          var c = b.dataset.cat;
+          b.className = c === state.cat ? 'nav-btn active' : 'nav-btn';
+          b.textContent = (c==='all'?'전체':c==='semiconductor'?'반도체':'보안') + ' (' + counts[c] + ')';
+        });
+      }
+
+      function renderAll() {
+        var l = catList();
+        if (l.length && !l.some(function (s) { return s.ticker === state.ticker; })) state.ticker = l[0].ticker;
+        renderNav(); renderSummary(); renderChart(); renderList();
+      }
+
+      function fetchLive(manual) {
+        if (manual) $('refreshBtn').disabled = true;
+        fetch('/api/prices', { cache: 'no-store' })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP'); return r.json(); })
+          .then(function (d) {
+            if (Array.isArray(d.stocks) && d.stocks.length) state.stocks = d.stocks;
+            if (d.status === 'live') {
+              $('statusDot').className = 'dot live';
+              $('statusTxt').textContent = '실시간 연동 중';
+            } else {
+              $('statusDot').className = 'dot';
+              $('statusTxt').textContent = '스냅샷 폴백';
+            }
+            $('updatedSub').textContent = (d.message || '') + ' · ' + (d.updatedAt || '');
+            renderAll();
+          })
+          .catch(function () {
+            $('statusDot').className = 'dot';
+            $('statusTxt').textContent = '스냅샷 폴백';
+            $('updatedSub').textContent = '2026-12-23 기준 스냅샷 표시 중';
+          })
+          .finally(function () { $('refreshBtn').disabled = false; });
+      }
+
+      function fetchHist() {
+        var code = state.ticker;
+        fetch('/api/history?code=' + encodeURIComponent(code), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d && d.status === 'live' && Array.isArray(d.daily) && d.daily.length) {
+              var s = state.stocks.find(function (x) { return x.ticker === code; });
+              if (s) { s.dailyLabels = d.dailyLabels; s.daily = d.daily; renderChart(); }
+            }
+          }).catch(function () {});
+      }
+
+      function setTimer() {
+        if (state.timer) clearInterval(state.timer);
+        var sec = parseInt($('autoSel').value, 10) || 0;
+        if (sec > 0) state.timer = setInterval(function () { fetchLive(false); }, sec * 1000);
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(function (b) {
+        b.addEventListener('click', function () { state.cat = b.dataset.cat; renderAll(); });
+      });
+      document.querySelectorAll('.r-btn').forEach(function (b) {
+        b.addEventListener('click', function () { state.range = b.dataset.range; renderChart(); });
+      });
+      $('searchInput').addEventListener('input', function (e) { state.q = e.target.value; renderList(); });
+      $('sortSel').addEventListener('change', function (e) { state.sort = e.target.value; renderList(); });
+      $('autoSel').addEventListener('change', setTimer);
+      $('refreshBtn').addEventListener('click', function () { fetchLive(true); });
+      $('stockList').addEventListener('click', function (e) {
+        var item = e.target.closest('.stock-item'); if (!item) return;
+        state.ticker = item.dataset.ticker; renderList(); renderChart(); fetchHist();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      ['topCard','botCard'].forEach(function (id) {
+        $(id).addEventListener('click', function () {
+          if (!this.dataset.ticker) return;
+          state.ticker = this.dataset.ticker; renderList(); renderChart(); fetchHist();
+        });
+      });
+      window.addEventListener('resize', renderChart);
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+      }
+
+      $('updatedSub').textContent = '2026-12-23 기준 스냅샷 표시 중';
+      renderAll();
+      setTimer();
+      fetchLive(false);
+    })();
+  </script>
+</body>
+</html>
